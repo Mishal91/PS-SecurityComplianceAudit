@@ -1,4 +1,11 @@
-﻿[CmdletBinding()]
+﻿<#
+.SYNOPSIS
+    Audits Windows endpoint hardening controls and Microsoft 365 / Entra ID MFA hygiene.
+.DESCRIPTION
+    Runs isolated Windows local security checks (Defender, Firewall, UAC, SMBv1, Guest account, local Admins)
+    and Entra ID / Microsoft Graph MFA and stale-account checks. Supports -SimulateM365 for offline validation.
+#>
+[CmdletBinding()]
 param(
     [string]$OutputDirectory,
     [int]$StaleAccountDays = 90,
@@ -71,8 +78,8 @@ try {
     $endpointChecks.Add([PSCustomObject]@{
         ComputerName = $env:COMPUTERNAME
         Control      = 'SMBv1 Protocol Disabled'
-        CurrentValue = if ($null -eq $smb1Enabled) { 'Unknown' } else { "EnableSMB1Protocol=$smb1Enabled" }
-        Status       = if ($smb1Enabled -eq $false) { 'PASS' } else { 'FAIL' }
+        CurrentValue = if ($null -eq $smb1Enabled) { 'Unknown (Requires Elevation)' } else { "EnableSMB1Protocol=$smb1Enabled" }
+        Status       = if ($smb1Enabled -eq $false) { 'PASS' } elseif ($null -eq $smb1Enabled) { 'REVIEW' } else { 'FAIL' }
     })
 
     $guestUser = Get-LocalUser -Name 'Guest' -ErrorAction SilentlyContinue
@@ -97,7 +104,7 @@ try {
     Write-Host "Endpoint security report saved to: $endpointCsv" -ForegroundColor Green
 }
 catch {
-    Write-Error "Endpoint security audit encountered an error: $($_.Exception.Message)"
+    Write-Warning "Endpoint security audit encountered an error (continuing to M365 audit): $($_.Exception.Message)"
 }
 
 # PART 2: M365 / ENTRA ID MFA & HYGIENE AUDIT (ISOLATED)
@@ -140,7 +147,14 @@ try {
         $mgContext = if ($mgContextCmd) { Get-MgContext } else { $null }
 
         if ($null -eq $mgContext -or [string]::IsNullOrWhiteSpace($mgContext.TenantId)) {
-            throw "No active Microsoft Graph session found. Run 'Connect-MgGraph -Scopes `"User.Read.All`",`"UserAuthenticationMethod.Read.All`",`"AuditLog.Read.All`"' first, or pass -SimulateM365 for offline testing."
+            throw "No active Microsoft Graph session found. Run 'Connect-MgGraph -Scopes `"User.Read.All`",`"UserAuthenticationMethod.Read.All`",`"AuditLog.Read.All`",`"Directory.Read.All`"' first, or pass -SimulateM365 for offline testing."
+        }
+
+        $requiredScopes = @('User.Read.All', 'UserAuthenticationMethod.Read.All', 'AuditLog.Read.All', 'Directory.Read.All')
+        $grantedScopes  = @($mgContext.Scopes)
+        $missingScopes  = @($requiredScopes | Where-Object { $_ -notin $grantedScopes })
+        if ($missingScopes.Count -gt 0) {
+            throw "Connected Graph session is missing required scopes: $($missingScopes -join ', '). Reconnect with all four required scopes."
         }
 
         Write-Host "Querying live Entra ID / M365 tenant ($($mgContext.TenantId))..." -ForegroundColor Cyan
@@ -202,5 +216,5 @@ try {
     Write-Host "M365 MFA compliance report saved to: $m365Csv" -ForegroundColor Green
 }
 catch {
-    Write-Error "M365 compliance audit failed (Endpoint report was still preserved): $($_.Exception.Message)"
+    Write-Warning "M365 compliance audit failed (Endpoint report was still preserved): $($_.Exception.Message)"
 }

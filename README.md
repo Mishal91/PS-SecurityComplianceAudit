@@ -3,14 +3,19 @@
 Dual-layer Windows endpoint hardening and Microsoft 365 / Entra ID MFA compliance auditor with isolated report generation.
 
 ## Prerequisites & Permissions
-- **Windows Endpoint Checks:** Built-in Windows cmdlets (`Get-MpComputerStatus`, `Get-NetFirewallProfile`, `Get-SmbServerConfiguration`). Run elevated for full local administrator group inspection.
-- **Microsoft 365 / Entra ID Checks:** `Microsoft.Graph` PowerShell SDK (`Install-Module Microsoft.Graph -Scope CurrentUser`) connected with least-privilege read scopes:
+- **OS & PowerShell:** Windows 10 / 11 or Windows Server 2016+ running Windows PowerShell 5.1 or PowerShell 7+.
+- **Windows Endpoint Checks:** Built-in Windows cmdlets (`Get-MpComputerStatus`, `Get-NetFirewallProfile`, `Get-SmbServerConfiguration`). Run in an **elevated (Administrator)** session so SMBv1 configuration and full local Administrators membership can be queried (unelevated runs report SMBv1 as `REVIEW`).
+- **Microsoft 365 / Entra ID Checks:**
+  - `Microsoft.Graph` PowerShell SDK (`Install-Module Microsoft.Graph -Scope CurrentUser`).
+  - **Microsoft Entra ID P1 or P2** license on the tenant to query `SignInActivity` for `-StaleAccountDays`.
+  - *Note:* Role checks inspect currently **active** directory role assignments via `Get-MgDirectoryRole` (inactive PIM-eligible assignments are not flagged).
+  - Connect with all four least-privilege read scopes before running live:
 
     Connect-MgGraph -Scopes "User.Read.All", "UserAuthenticationMethod.Read.All", "AuditLog.Read.All", "Directory.Read.All"
 
 ## Usage
 
-    # Live M365 tenant audit (fails safely if no active Graph session exists):
+    # Live M365 tenant audit (validates active Graph session and required scopes):
     .\Invoke-SecurityComplianceAudit.ps1 -StaleAccountDays 90
 
     # Local Windows endpoint audit + explicit offline M365 simulation:
