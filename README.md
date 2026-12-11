@@ -23,6 +23,9 @@ Dual-layer Windows endpoint hardening and Microsoft 365 / Entra ID MFA complianc
 
 ## Sample Output (`Reports\EndpointSecurity_*.csv` & `Reports\M365_MFA_Audit_*.csv`)
 
+<img width="1917" height="977" alt="Security compliance Audit" src="https://github.com/user-attachments/assets/daed7ebb-eb43-4685-be0d-7014ed464bb7" />
+
+
     ComputerName Control                         CurrentValue             Status
     ------------ -------                         ------------             ------
     6IXTECH      Defender Real-Time Protection   True                     PASS
